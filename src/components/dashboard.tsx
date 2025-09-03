@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TimetableView } from "@/components/timetable-view";
 import { TaskView } from "@/components/task-view";
+import { AllClassesView } from "@/components/all-classes-view";
 import { ClassForm } from "@/components/class-form";
 import { TaskForm } from "@/components/task-form";
 import { StudySuggestionModal } from "@/components/study-suggestion-modal";
@@ -30,6 +31,7 @@ export function Dashboard() {
           <TabsList>
             <TabsTrigger value="timetable">Timetable</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
+            <TabsTrigger value="classes">All Classes</TabsTrigger>
           </TabsList>
 
           <div className="flex items-center gap-2">
@@ -87,6 +89,9 @@ export function Dashboard() {
         </TabsContent>
         <TabsContent value="tasks">
           <TaskView tasks={tasks} setTasks={setTasks} classes={classes} />
+        </TabsContent>
+        <TabsContent value="classes">
+          <AllClassesView classes={classes} setClasses={setClasses} />
         </TabsContent>
       </Tabs>
     </div>
