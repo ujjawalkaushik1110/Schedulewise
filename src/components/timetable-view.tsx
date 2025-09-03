@@ -1,4 +1,3 @@
-
 "use client";
 import React, { useState, useEffect } from 'react';
 import type { ClassEntry, Task } from "@/lib/types";
@@ -42,7 +41,27 @@ const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children
 };
 
 export function TimetableView({ classes, tasks }: TimetableViewProps) {
-    const [currentWeek, setCurrentWeek] = useState(new Date());
+    const [currentWeek, setCurrentWeek] = useState<Date | null>(null);
+
+    useEffect(() => {
+      setCurrentWeek(new Date());
+    }, []);
+
+    if (!currentWeek) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline">Weekly Timetable</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <div className="text-center p-10">
+                        <p className="text-muted-foreground">Loading timetable...</p>
+                    </div>
+                </CardContent>
+            </Card>
+        );
+    }
+    
     const weekStartsOn = 0; // Sunday
     const weekStart = startOfWeek(currentWeek, { weekStartsOn });
 
@@ -64,45 +83,47 @@ export function TimetableView({ classes, tasks }: TimetableViewProps) {
                 <CardTitle className="font-headline">Weekly Timetable</CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-                <div className="relative grid grid-cols-[auto_repeat(7,1fr)] grid-rows-[auto_repeat(15,1fr)] gap-0">
+                <div className="relative grid grid-cols-[auto_repeat(7,1fr)]">
                     {/* Time labels */}
                     <div className="row-start-1 col-start-1" />
                     {hours.map(hour => (
-                        <div key={hour} className="row-start-1 col-start-1 text-right pr-2 text-sm text-muted-foreground" style={{ gridRow: `${hour - 6} / span 1`, marginTop: '-0.5rem' }}>
+                        <div key={hour} className="row-start-1 col-start-1 text-right pr-2 text-sm text-muted-foreground sticky top-0 bg-background/95 z-10" style={{ gridRow: `${hour - 6} / span 1`, marginTop: '-0.5rem' }}>
                             {hour}:00
                         </div>
                     ))}
 
                     {/* Day labels */}
                     {days.map((day, i) => (
-                        <div key={i} className="col-start-2 row-start-1 text-center font-semibold p-2 border-b border-l" style={{ gridColumn: `${i + 2} / span 1` }}>
+                        <div key={i} className="col-start-2 row-start-1 text-center font-semibold p-2 border-b border-l sticky top-0 bg-background/95 z-10" style={{ gridColumn: `${i + 2} / span 1` }}>
                             {format(day, 'EEE')} <span className="text-muted-foreground font-normal">{format(day, 'd')}</span>
                         </div>
                     ))}
 
                     {/* Grid lines */}
-                    {hours.map(hour =>
-                        days.map((_, dayIndex) => (
-                            <div key={`${hour}-${dayIndex}`} className="border-l border-b" style={{ gridRow: `${hour - 6} / span 1`, gridColumn: `${dayIndex + 2} / span 1` }}></div>
-                        ))
-                    )}
+                    <div className="col-start-2 col-span-7 grid grid-cols-7 grid-rows-15 h-[calc(15*3.5rem)]">
+                        {Array.from({length: 7*15}).map((_,i) => (
+                           <div key={i} className="border-l border-b h-[3.5rem]"></div>
+                        ))}
+                    </div>
                     
                     {/* Classes */}
                     {classes.map(classEntry => {
-                        const start = parseInt(classEntry.startTime.split(':')[0]);
-                        const end = Math.ceil(parseFloat(classEntry.endTime.replace(':', '.')));
-                        const duration = end - start;
+                        const startHour = parseInt(classEntry.startTime.split(':')[0]);
+                        const startMinute = parseInt(classEntry.startTime.split(':')[1]);
+                        const endHour = parseInt(classEntry.endTime.split(':')[0]);
+                        const endMinute = parseInt(classEntry.endTime.split(':')[1]);
 
-                        const topOffset = (parseInt(classEntry.startTime.split(':')[1]) / 60);
+                        const topOffset = ((startHour - 7) * 3.5) + (startMinute / 60 * 3.5);
+                        const durationInHours = (endHour - startHour) + (endMinute - startMinute) / 60;
+                        const height = durationInHours * 3.5;
 
                         return (
                             <div
                                 key={classEntry.id}
                                 className={`col-start-${classEntry.dayOfWeek + 2} absolute w-full pr-1`}
                                 style={{
-                                    gridRow: `${start - 6} / span ${duration}`,
-                                    top: `calc(${(start - 7 + topOffset) * 3.5}rem + 2.5rem)`, // 3.5rem per hour slot + header height
-                                    height: `${duration * 3.5}rem`,
+                                    top: `${topOffset}rem`,
+                                    height: `${height}rem`,
                                 }}
                             >
                                 <ClassColor classEntry={classEntry}>
@@ -122,12 +143,12 @@ export function TimetableView({ classes, tasks }: TimetableViewProps) {
                         if (dayIndex !== -1) {
                             const associatedClass = classes.find(c => c.id === task.classId);
                             const taskHour = associatedClass ? parseInt(associatedClass.startTime.split(':')[0]) - 1 : 7; // show before class or at start of day
+                            const topOffset = ((taskHour - 7) * 3.5);
 
                              return (
                                 <div key={task.id} className="absolute w-full pr-1" style={{
-                                    gridRow: `${taskHour - 6} / span 1`,
                                     gridColumn: `${dayIndex + 2} / span 1`,
-                                    top: `calc(${(taskHour - 7) * 3.5}rem + 2.5rem)`,
+                                    top: `${topOffset}rem`,
                                     height: '3.5rem',
                                 }}>
                                     <div className={`m-1 p-2 rounded-lg border-l-4 ${task.isCompleted ? 'border-green-500 bg-green-500/10' : 'border-destructive bg-destructive/10'}`}>
@@ -144,4 +165,3 @@ export function TimetableView({ classes, tasks }: TimetableViewProps) {
         </Card>
     );
 }
-
