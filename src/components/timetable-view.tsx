@@ -11,40 +11,38 @@ interface TimetableViewProps {
 
 const hours = Array.from({ length: 15 }, (_, i) => i + 7); // 7am to 9pm
 
-// A simple hashing function to get a color for a class
-const stringToColor = (str: string) => {
+const predefinedColors = [
+    'bg-sky-200/50 border-sky-400',
+    'bg-emerald-200/50 border-emerald-400',
+    'bg-amber-200/50 border-amber-400',
+    'bg-rose-200/50 border-rose-400',
+    'bg-indigo-200/50 border-indigo-400',
+    'bg-fuchsia-200/50 border-fuchsia-400',
+    'bg-teal-200/50 border-teal-400',
+];
+const darkPredefinedColors = [
+    'dark:bg-sky-800/30 dark:border-sky-600',
+    'dark:bg-emerald-800/30 dark:border-emerald-600',
+    'dark:bg-amber-800/30 dark:border-amber-600',
+    'dark:bg-rose-800/30 dark:border-rose-600',
+    'dark:bg-indigo-800/30 dark:border-indigo-600',
+    'dark:bg-fuchsia-800/30 dark:border-fuchsia-600',
+    'dark:bg-teal-800/30 dark:border-teal-600',
+];
+
+const stringToColorIndex = (str: string) => {
     let hash = 0;
     for (let i = 0; i < str.length; i++) {
         hash = str.charCodeAt(i) + ((hash << 5) - hash);
     }
-    const color = (hash & 0x00FFFFFF).toString(16).toUpperCase();
-    return "00000".substring(0, 6 - color.length) + color;
-};
-
-const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children: React.ReactNode }) => {
-    const [color, setColor] = useState('FFFFFF');
-
-    useEffect(() => {
-        setColor(stringToColor(classEntry.subject));
-    }, [classEntry.subject]);
-
-    const style = {
-        backgroundColor: `#${color}33`, // Add alpha for transparency
-        borderColor: `#${color}`,
-    };
-
-    return (
-        <div style={style} className="m-1 rounded-lg border p-2 overflow-hidden shadow-sm h-full">
-            {children}
-        </div>
-    );
+    return Math.abs(hash % predefinedColors.length);
 };
 
 export function TimetableView({ classes, tasks }: TimetableViewProps) {
     const [currentWeek, setCurrentWeek] = useState<Date | null>(null);
 
     useEffect(() => {
-      setCurrentWeek(new Date());
+        setCurrentWeek(new Date());
     }, []);
 
     if (!currentWeek) {
@@ -76,90 +74,104 @@ export function TimetableView({ classes, tasks }: TimetableViewProps) {
             </Card>
         );
     }
+    
+    // Calculate grid layout
+    const gridRowHeight = '4rem';
+    const gridBaseRow = 7;
+    const totalRows = hours.length;
 
     return (
         <Card>
             <CardHeader>
                 <CardTitle className="font-headline">Weekly Timetable</CardTitle>
             </CardHeader>
-            <CardContent className="p-0">
-                <div className="relative grid grid-cols-[auto_repeat(7,1fr)]">
-                    {/* Time labels */}
-                    <div className="row-start-1 col-start-1" />
-                    {hours.map(hour => (
-                        <div key={hour} className="row-start-1 col-start-1 text-right pr-2 text-sm text-muted-foreground sticky top-0 bg-background/95 z-10" style={{ gridRow: `${hour - 6} / span 1`, marginTop: '-0.5rem' }}>
-                            {hour}:00
-                        </div>
-                    ))}
+            <CardContent className="p-0 overflow-x-auto">
+                <div className="relative grid grid-cols-[auto_repeat(7,minmax(120px,1fr))] min-w-[800px]">
+                    {/* Time Column */}
+                    <div className="row-start-2 col-start-1 grid" style={{gridTemplateRows: `repeat(${totalRows}, ${gridRowHeight})`}}>
+                        {hours.map(hour => (
+                            <div key={hour} className="text-right pr-2 text-sm text-muted-foreground -translate-y-1/2">
+                                {hour > 12 ? hour-12 : hour}{hour >= 12 ? 'p' : 'a'}m
+                            </div>
+                        ))}
+                    </div>
 
-                    {/* Day labels */}
+                    {/* Day Headers */}
                     {days.map((day, i) => (
-                        <div key={i} className="col-start-2 row-start-1 text-center font-semibold p-2 border-b border-l sticky top-0 bg-background/95 z-10" style={{ gridColumn: `${i + 2} / span 1` }}>
+                        <div key={i} className="col-start-auto row-start-1 text-center font-semibold p-2 border-b border-l sticky top-0 bg-background/95 z-10" style={{ gridColumn: `${i + 2}` }}>
                             {format(day, 'EEE')} <span className="text-muted-foreground font-normal">{format(day, 'd')}</span>
                         </div>
                     ))}
 
-                    {/* Grid lines */}
-                    <div className="col-start-2 col-span-7 grid grid-cols-7 grid-rows-15 h-[calc(15*3.5rem)]">
-                        {Array.from({length: 7*15}).map((_,i) => (
-                           <div key={i} className="border-l border-b h-[3.5rem]"></div>
+                    {/* Grid Background */}
+                    <div className="col-start-2 col-span-7 row-start-2 grid grid-cols-7" style={{gridTemplateRows: `repeat(${totalRows}, ${gridRowHeight})`}}>
+                        {Array.from({length: 7 * totalRows}).map((_,i) => (
+                           <div key={i} className="border-l border-t"></div>
                         ))}
                     </div>
                     
-                    {/* Classes */}
-                    {classes.map(classEntry => {
-                        const startHour = parseInt(classEntry.startTime.split(':')[0]);
-                        const startMinute = parseInt(classEntry.startTime.split(':')[1]);
-                        const endHour = parseInt(classEntry.endTime.split(':')[0]);
-                        const endMinute = parseInt(classEntry.endTime.split(':')[1]);
+                    {/* Events Container */}
+                    <div className="col-start-2 col-span-7 row-start-2 relative grid grid-cols-7" style={{gridTemplateRows: `repeat(${totalRows * 4}, calc(${gridRowHeight}/4))`}}>
+                        {/* Classes */}
+                        {classes.map(classEntry => {
+                            const start = new Date(`1970-01-01T${classEntry.startTime}`);
+                            const end = new Date(`1970-01-01T${classEntry.endTime}`);
+                            
+                            const startRow = ((start.getHours() - gridBaseRow) * 4) + Math.floor(start.getMinutes() / 15) + 1;
+                            const endRow = ((end.getHours() - gridBaseRow) * 4) + Math.ceil(end.getMinutes() / 15) + 1;
+                            const duration = endRow - startRow;
 
-                        const topOffset = ((startHour - 7) * 3.5) + (startMinute / 60 * 3.5);
-                        const durationInHours = (endHour - startHour) + (endMinute - startMinute) / 60;
-                        const height = durationInHours * 3.5;
+                            const colorIndex = stringToColorIndex(classEntry.subject);
+                            const colorClass = `${predefinedColors[colorIndex]} ${darkPredefinedColors[colorIndex]}`;
 
-                        return (
-                            <div
-                                key={classEntry.id}
-                                className={`col-start-${classEntry.dayOfWeek + 2} absolute w-full pr-1`}
-                                style={{
-                                    top: `${topOffset}rem`,
-                                    height: `${height}rem`,
-                                }}
-                            >
-                                <ClassColor classEntry={classEntry}>
-                                    <p className="font-bold text-sm">{classEntry.subject}</p>
-                                    <p className="text-xs text-muted-foreground">{classEntry.professor} @ {classEntry.room}</p>
-                                    <p className="text-xs text-muted-foreground">{classEntry.startTime} - {classEntry.endTime}</p>
-                                </ClassColor>
-                            </div>
-                        );
-                    })}
-
-                    {/* Tasks */}
-                    {tasks.map(task => {
-                        const dueDate = parseISO(task.dueDate + 'T00:00:00');
-                        const dayIndex = days.findIndex(day => format(day, 'yyyy-MM-dd') === format(dueDate, 'yyyy-MM-dd'));
-
-                        if (dayIndex !== -1) {
-                            const associatedClass = classes.find(c => c.id === task.classId);
-                            const taskHour = associatedClass ? parseInt(associatedClass.startTime.split(':')[0]) - 1 : 7; // show before class or at start of day
-                            const topOffset = ((taskHour - 7) * 3.5);
-
-                             return (
-                                <div key={task.id} className="absolute w-full pr-1" style={{
-                                    gridColumn: `${dayIndex + 2} / span 1`,
-                                    top: `${topOffset}rem`,
-                                    height: '3.5rem',
-                                }}>
-                                    <div className={`m-1 p-2 rounded-lg border-l-4 ${task.isCompleted ? 'border-green-500 bg-green-500/10' : 'border-destructive bg-destructive/10'}`}>
-                                        <p className={`font-semibold text-sm ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>{task.title}</p>
-                                        <p className="text-xs text-muted-foreground">Due: {format(dueDate, 'MMM d')}</p>
-                                    </div>
+                            return (
+                                <div
+                                    key={classEntry.id}
+                                    className={`relative m-1 p-2 rounded-lg border shadow-sm flex flex-col overflow-hidden ${colorClass}`}
+                                    style={{
+                                        gridColumn: classEntry.dayOfWeek + 1,
+                                        gridRowStart: startRow,
+                                        gridRowEnd: `span ${duration}`,
+                                    }}
+                                >
+                                    <p className="font-bold text-sm truncate">{classEntry.subject}</p>
+                                    <p className="text-xs opacity-80 truncate">{classEntry.professor}</p>
+                                    <p className="text-xs opacity-60 mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
                                 </div>
                             );
-                        }
-                        return null;
-                    })}
+                        })}
+
+                        {/* Tasks */}
+                        {tasks.map(task => {
+                            const dueDate = parseISO(task.dueDate + 'T00:00:00');
+                            const dayIndex = days.findIndex(day => format(day, 'yyyy-MM-dd') === format(dueDate, 'yyyy-MM-dd'));
+
+                            if (dayIndex !== -1) {
+                                const associatedClass = classes.find(c => c.id === task.classId);
+                                const taskStart = associatedClass ? new Date(`1970-01-01T${associatedClass.startTime}`) : new Date(`1970-01-01T07:00:00`);
+                                const taskHour = taskStart.getHours();
+                                const taskMinute = taskStart.getMinutes();
+                                
+                                const startRow = ((taskHour - gridBaseRow) * 4) + Math.floor(taskMinute / 15) - 2;
+
+                                 return (
+                                    <div key={task.id} 
+                                        className="relative mx-1"
+                                        style={{
+                                            gridColumn: dayIndex + 1,
+                                            gridRowStart: Math.max(1, startRow),
+                                            gridRowEnd: `span 4`,
+                                    }}>
+                                        <div className={`p-2 rounded-lg border-l-4 ${task.isCompleted ? 'border-green-500 bg-green-500/10' : 'border-destructive bg-destructive/10'}`}>
+                                            <p className={`font-semibold text-sm ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>{task.title}</p>
+                                            <p className="text-xs text-muted-foreground">Due Today</p>
+                                        </div>
+                                    </div>
+                                );
+                            }
+                            return null;
+                        })}
+                    </div>
                 </div>
             </CardContent>
         </Card>
