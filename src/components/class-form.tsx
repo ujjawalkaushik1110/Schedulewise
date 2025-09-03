@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { detectScheduleConflicts } from "@/lib/actions";
+import { detectScheduleConflicts } from "@/ai/flows/conflict-detection-tool";
 
 const timeRegex = /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/;
 
@@ -60,29 +60,31 @@ export function ClassForm({ classes, setClasses, closeDialog, existingClass }: C
     const futureClasses = existingClass
       ? classes.map(c => (c.id === existingClass.id ? newClass : c))
       : [...classes, newClass];
-
-    if (existingClass) {
-      setClasses(prev => prev.map(c => (c.id === existingClass.id ? newClass : c)));
-    } else {
-      setClasses(prev => [...prev, newClass]);
-    }
     
     const conflictResult = await detectScheduleConflicts({ schedule: futureClasses });
 
     if (conflictResult.hasConflicts) {
+      const conflict = conflictResult.conflicts[0];
+      const class1 = futureClasses.find(c => c.id === conflict.class1Id);
+      const class2 = futureClasses.find(c => c.id === conflict.class2Id);
       toast({
         variant: "destructive",
         title: "Schedule Conflict Detected!",
-        description: `Your new class overlaps with another class. Please review your schedule.`,
+        description: `Your new class '${newClass.subject}' conflicts with '${class1?.id === newClass.id ? class2?.subject : class1?.subject}'.`,
       });
+      // We don't add the class if it conflicts
     } else {
+        if (existingClass) {
+          setClasses(prev => prev.map(c => (c.id === existingClass.id ? newClass : c)));
+        } else {
+          setClasses(prev => [...prev, newClass]);
+        }
         toast({
             title: `Class ${existingClass ? 'updated' : 'added'}!`,
             description: `${values.subject} has been successfully ${existingClass ? 'updated' : 'added'} to your schedule.`,
         });
+        closeDialog();
     }
-
-    closeDialog();
   }
 
   return (

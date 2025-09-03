@@ -12,6 +12,7 @@ import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
 const ClassEntrySchema = z.object({
+  id: z.string(),
   subject: z.string().describe('The subject of the class.'),
   dayOfWeek: z.number().int().min(0).max(6).describe('The day of the week (0-6, Sunday-Saturday).'),
   startTime: z.string().regex(/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/).describe('The start time of the class (HH:MM in 24-hour format).'),
@@ -28,15 +29,15 @@ const ScheduleConflictInputSchema = z.object({
 
 export type ScheduleConflictInput = z.infer<typeof ScheduleConflictInputSchema>;
 
+const ConflictSchema = z.object({
+  class1Id: z.string().describe('ID of the first conflicting class.'),
+  class2Id: z.string().describe('ID of the second conflicting class.'),
+  reason: z.string().describe('The reason for the conflict.'),
+});
+
 const ScheduleConflictOutputSchema = z.object({
   hasConflicts: z.boolean().describe('Whether the schedule has any conflicts.'),
-  conflicts: z.array(
-    z.object({
-      class1: z.number().int().describe('Index of the first conflicting class.'),
-      class2: z.number().int().describe('Index of the second conflicting class.'),
-      reason: z.string().describe('The reason for the conflict.'),
-    })
-  ).describe('Array of schedule conflicts, if any.'),
+  conflicts: z.array(ConflictSchema).describe('Array of schedule conflicts, if any.'),
 });
 
 export type ScheduleConflictOutput = z.infer<typeof ScheduleConflictOutputSchema>;
@@ -45,38 +46,40 @@ export async function detectScheduleConflicts(input: ScheduleConflictInput): Pro
   return detectScheduleConflictsFlow(input);
 }
 
-const detectScheduleConflictsPrompt = ai.definePrompt({
-  name: 'detectScheduleConflictsPrompt',
-  input: {schema: ScheduleConflictInputSchema},
-  output: {schema: ScheduleConflictOutputSchema},
-  prompt: `You are a timetable management expert.
-
-  You are provided a schedule consisting of classes, and your job is to detect if there are any scheduling conflicts.
-  A scheduling conflict exists if two classes occur on the same day, and their times overlap.
-
-  Here is the schedule:
-  {{#each schedule}}
-  Class {{@index}}:
-    Subject: {{this.subject}}
-    Day of Week: {{this.dayOfWeek}}
-    Start Time: {{this.startTime}}
-    End Time: {{this.endTime}}
-    Room: {{this.room}}
-    Professor: {{this.professor}}
-  {{/each}}
-
-  Analyze the schedule, and determine if there are any conflicts. If there are conflicts, return them in the conflicts array. Otherwise, the conflicts array should be empty, and hasConflicts should be false.
-  `,
-});
-
 const detectScheduleConflictsFlow = ai.defineFlow(
   {
     name: 'detectScheduleConflictsFlow',
     inputSchema: ScheduleConflictInputSchema,
     outputSchema: ScheduleConflictOutputSchema,
   },
-  async input => {
-    const {output} = await detectScheduleConflictsPrompt(input);
-    return output!;
+  async ({schedule}) => {
+    const conflicts: z.infer<typeof ConflictSchema>[] = [];
+    
+    for (let i = 0; i < schedule.length; i++) {
+        for (let j = i + 1; j < schedule.length; j++) {
+            const class1 = schedule[i];
+            const class2 = schedule[j];
+
+            if (class1.dayOfWeek === class2.dayOfWeek) {
+                const start1 = new Date(`1970-01-01T${class1.startTime}:00`);
+                const end1 = new Date(`1970-01-01T${class1.endTime}:00`);
+                const start2 = new Date(`1970-01-01T${class2.startTime}:00`);
+                const end2 = new Date(`1970-01-01T${class2.endTime}:00`);
+
+                if (start1 < end2 && start2 < end1) {
+                    conflicts.push({
+                        class1Id: class1.id,
+                        class2Id: class2.id,
+                        reason: `Time overlap between ${class1.subject} and ${class2.subject}.`,
+                    });
+                }
+            }
+        }
+    }
+
+    return {
+        hasConflicts: conflicts.length > 0,
+        conflicts: conflicts,
+    };
   }
 );
