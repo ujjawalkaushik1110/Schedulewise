@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import type { ClassEntry } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -16,6 +16,31 @@ const timeToPosition = (time: string) => {
   const [h, m] = time.split(':').map(Number);
   return ((h - 7) * 60 + m) / 60; // 7 AM is the start
 };
+
+const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children: (colorClass: string) => React.ReactNode }) => {
+    const [colorClass, setColorClass] = useState('');
+  
+    useEffect(() => {
+      const colors = [
+        "bg-blue-200/50 border-blue-400 text-blue-800 dark:bg-blue-900/50 dark:border-blue-700 dark:text-blue-200",
+        "bg-green-200/50 border-green-400 text-green-800 dark:bg-green-900/50 dark:border-green-700 dark:text-green-200",
+        "bg-purple-200/50 border-purple-400 text-purple-800 dark:bg-purple-900/50 dark:border-purple-700 dark:text-purple-200",
+        "bg-yellow-200/50 border-yellow-400 text-yellow-800 dark:bg-yellow-900/50 dark:border-yellow-700 dark:text-yellow-200",
+        "bg-pink-200/50 border-pink-400 text-pink-800 dark:bg-pink-900/50 dark:border-pink-700 dark:text-pink-200",
+      ];
+      // This hashing function can produce different results on server and client, causing a hydration mismatch.
+      // By moving it into a useEffect, we ensure it only runs on the client.
+      const hash = Math.abs(classEntry.subject.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0));
+      setColorClass(colors[hash % colors.length]);
+    }, [classEntry.subject]);
+  
+    if (!colorClass) {
+        // Render a placeholder or nothing until the color is determined on the client
+        return null;
+    }
+
+    return <>{children(colorClass)}</>;
+}
 
 interface TimetableViewProps {
   classes: ClassEntry[];
@@ -70,43 +95,37 @@ export function TimetableView({ classes, setClasses }: TimetableViewProps) {
               const duration = timeToPosition(classEntry.endTime) - timeToPosition(classEntry.startTime);
               const height = duration * 6; // 1 hour = 6rem
 
-              const colors = [
-                "bg-blue-200/50 border-blue-400 text-blue-800 dark:bg-blue-900/50 dark:border-blue-700 dark:text-blue-200",
-                "bg-green-200/50 border-green-400 text-green-800 dark:bg-green-900/50 dark:border-green-700 dark:text-green-200",
-                "bg-purple-200/50 border-purple-400 text-purple-800 dark:bg-purple-900/50 dark:border-purple-700 dark:text-purple-200",
-                "bg-yellow-200/50 border-yellow-400 text-yellow-800 dark:bg-yellow-900/50 dark:border-yellow-700 dark:text-yellow-200",
-                "bg-pink-200/50 border-pink-400 text-pink-800 dark:bg-pink-900/50 dark:border-pink-700 dark:text-pink-200",
-              ];
-              const colorClass = colors[Math.abs(classEntry.subject.split('').reduce((a,b)=>{a=((a<<5)-a)+b.charCodeAt(0);return a&a},0)) % colors.length];
-
               return (
-                <div
-                  key={classEntry.id}
-                  className={`col-start-${classEntry.dayOfWeek + 2} row-start-2 row-span-15 absolute m-1 rounded-lg border p-2 overflow-hidden shadow-sm ${colorClass}`}
-                  style={{ top: `${top}rem`, height: `${height}rem`, width: 'calc(100% - 0.5rem)' }}
-                >
-                  <div className="flex justify-between items-start h-full">
-                    <div className="flex flex-col text-xs w-full pr-4">
-                      <p className="font-bold truncate">{classEntry.subject}</p>
-                      <p className="truncate">{classEntry.professor}</p>
-                      <p className="truncate">@{classEntry.room}</p>
-                      <p className="text-xs mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
+                <ClassColor key={classEntry.id} classEntry={classEntry}>
+                  {(colorClass) => (
+                    <div
+                      className={`col-start-${classEntry.dayOfWeek + 2} row-start-2 row-span-15 absolute m-1 rounded-lg border p-2 overflow-hidden shadow-sm ${colorClass}`}
+                      style={{ top: `${top}rem`, height: `${height}rem`, width: 'calc(100% - 0.5rem)' }}
+                    >
+                      <div className="flex justify-between items-start h-full">
+                        <div className="flex flex-col text-xs w-full pr-4">
+                          <p className="font-bold truncate">{classEntry.subject}</p>
+                          <p className="truncate">{classEntry.professor}</p>
+                          <p className="truncate">@{classEntry.room}</p>
+                          <p className="text-xs mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
+                        </div>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 -mr-2 -mt-2">
+                              <MoreVertical className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent>
+                            <DropdownMenuItem onClick={() => handleEdit(classEntry)}>Edit</DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => handleDelete(classEntry.id)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Delete
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
                     </div>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 -mr-2 -mt-2">
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent>
-                        <DropdownMenuItem onClick={() => handleEdit(classEntry)}>Edit</DropdownMenuItem>
-                        <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => handleDelete(classEntry.id)}>
-                          <Trash2 className="mr-2 h-4 w-4" /> Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
+                  )}
+                </ClassColor>
               );
             })}
           </div>
