@@ -13,11 +13,12 @@ import { ClassForm } from "@/components/class-form";
 import { TaskForm } from "@/components/task-form";
 import { StudySuggestionModal } from "@/components/study-suggestion-modal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { TimetableView } from "./timetable-view";
 
 export function Dashboard() {
   const [classes, setClasses] = useLocalStorage<ClassEntry[]>("classes", []);
   const [tasks, setTasks] = useLocalStorage<Task[]>("tasks", []);
-  const [activeTab, setActiveTab] = useState("tasks");
+  const [activeTab, setActiveTab] = useState("timetable");
   const [isClassDialogOpen, setIsClassDialogOpen] = useState(false);
   const [isTaskDialogOpen, setIsTaskDialogOpen] = useState(false);
   const [isSuggestionModalOpen, setIsSuggestionModalOpen] = useState(false);
@@ -28,6 +29,7 @@ export function Dashboard() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
           <TabsList>
+            <TabsTrigger value="timetable">Timetable</TabsTrigger>
             <TabsTrigger value="tasks">Tasks</TabsTrigger>
             <TabsTrigger value="classes">All Classes</TabsTrigger>
           </TabsList>
@@ -81,6 +83,9 @@ export function Dashboard() {
             </Dialog>
           </div>
         </div>
+        <TabsContent value="timetable">
+          <TimetableView classes={classes} tasks={tasks} />
+        </TabsContent>
         <TabsContent value="tasks">
           <TaskView tasks={tasks} setTasks={setTasks} classes={classes} />
         </TabsContent>
