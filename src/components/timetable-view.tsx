@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import type { ClassEntry } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { ClassForm } from './class-form';
 import { Button } from './ui/button';
 import { MoreVertical, Trash2 } from 'lucide-react';
@@ -28,14 +29,11 @@ const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children
         "bg-yellow-200/50 border-yellow-400 text-yellow-800 dark:bg-yellow-900/50 dark:border-yellow-700 dark:text-yellow-200",
         "bg-pink-200/50 border-pink-400 text-pink-800 dark:bg-pink-900/50 dark:border-pink-700 dark:text-pink-200",
       ];
-      // This hashing function can produce different results on server and client, causing a hydration mismatch.
-      // By moving it into a useEffect, we ensure it only runs on the client.
       const hash = Math.abs(classEntry.subject.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0));
       setColorClass(colors[hash % colors.length]);
     }, [classEntry.subject]);
   
     if (!colorClass) {
-        // Render a placeholder or nothing until the color is determined on the client
         return null;
     }
 
@@ -109,19 +107,38 @@ export function TimetableView({ classes, setClasses }: TimetableViewProps) {
                           <p className="truncate">@{classEntry.room}</p>
                           <p className="text-xs mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
                         </div>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 -mr-2 -mt-2">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem onClick={() => handleEdit(classEntry)}>Edit</DropdownMenuItem>
-                            <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10" onClick={() => handleDelete(classEntry.id)}>
-                              <Trash2 className="mr-2 h-4 w-4" /> Delete
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
+                        <AlertDialog>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0 -mr-2 -mt-2">
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent>
+                              <DropdownMenuItem onClick={() => handleEdit(classEntry)}>Edit</DropdownMenuItem>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem className="text-destructive focus:text-destructive focus:bg-destructive/10">
+                                  <Trash2 className="mr-2 h-4 w-4" /> Delete
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                           <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  This action cannot be undone. This will permanently delete your
+                                  class '{classEntry.subject}' and remove its data from our servers.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDelete(classEntry.id)}>
+                                  Continue
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </div>
                   )}
