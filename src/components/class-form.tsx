@@ -64,15 +64,17 @@ export function ClassForm({ classes, setClasses, closeDialog, existingClass }: C
     const conflictResult = await detectScheduleConflicts({ schedule: futureClasses });
 
     if (conflictResult.hasConflicts) {
-      const conflict = conflictResult.conflicts[0];
-      const class1 = futureClasses.find(c => c.id === conflict.class1Id);
-      const class2 = futureClasses.find(c => c.id === conflict.class2Id);
+      // Find the conflicting classes to display in the toast
+      const conflictingClass = futureClasses.find(c => 
+        c.id !== newClass.id && 
+        (c.id === conflictResult.conflicts[0].class1Id || c.id === conflictResult.conflicts[0].class2Id)
+      );
+
       toast({
         variant: "destructive",
         title: "Schedule Conflict Detected!",
-        description: `Your new class '${newClass.subject}' conflicts with '${class1?.id === newClass.id ? class2?.subject : class1?.subject}'.`,
+        description: `Your class '${newClass.subject}' conflicts with '${conflictingClass?.subject}'. Please check the times.`,
       });
-      // We don't add the class if it conflicts
     } else {
         if (existingClass) {
           setClasses(prev => prev.map(c => (c.id === existingClass.id ? newClass : c)));
