@@ -85,7 +85,7 @@ export function Dashboard() {
         </div>
 
         <TabsContent value="timetable">
-          <TimetableView classes={classes} setClasses={setClasses} />
+          <TimetableView classes={classes} tasks={tasks} />
         </TabsContent>
         <TabsContent value="tasks">
           <TaskView tasks={tasks} setTasks={setTasks} classes={classes} />

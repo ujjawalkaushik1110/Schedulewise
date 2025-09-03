@@ -1,21 +1,19 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import type { ClassEntry } from "@/lib/types";
+import type { ClassEntry, Task } from "@/lib/types";
 import { Card, CardContent } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { ClassForm } from './class-form';
-import { Button } from './ui/button';
-import { MoreVertical, Trash2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu';
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { CheckCircle, Circle, Clock } from 'lucide-react';
+import { startOfWeek, addDays, format, getDay, parseISO } from 'date-fns';
 
-const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const hours = Array.from({ length: 15 }, (_, i) => `${(i + 7).toString().padStart(2, '0')}:00`); // 7 AM to 9 PM
 
 const timeToPosition = (time: string) => {
   const [h, m] = time.split(':').map(Number);
-  return ((h - 7) * 60 + m) / 60; // 7 AM is the start
+  const totalMinutes = (h - 7) * 60 + m;
+  return totalMinutes / (15 * 60); // As a fraction of the total time span (7am to 10pm)
 };
 
 const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children: (colorClass: string) => React.ReactNode }) => {
@@ -28,9 +26,13 @@ const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children
         "bg-purple-200/50 border-purple-400 text-purple-800 dark:bg-purple-900/50 dark:border-purple-700 dark:text-purple-200",
         "bg-yellow-200/50 border-yellow-400 text-yellow-800 dark:bg-yellow-900/50 dark:border-yellow-700 dark:text-yellow-200",
         "bg-pink-200/50 border-pink-400 text-pink-800 dark:bg-pink-900/50 dark:border-pink-700 dark:text-pink-200",
+        "bg-indigo-200/50 border-indigo-400 text-indigo-800 dark:bg-indigo-900/50 dark:border-indigo-700 dark:text-indigo-200",
+        "bg-red-200/50 border-red-400 text-red-800 dark:bg-red-900/50 dark:border-red-700 dark:text-red-200",
       ];
-      const hash = Math.abs(classEntry.subject.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0));
-      setColorClass(colors[hash % colors.length]);
+      if (classEntry.subject) {
+        const hash = Math.abs(classEntry.subject.split('').reduce((a, b) => { a = ((a << 5) - a) + b.charCodeAt(0); return a & a }, 0));
+        setColorClass(colors[hash % colors.length]);
+      }
     }, [classEntry.subject]);
   
     if (!colorClass) {
@@ -42,66 +44,117 @@ const ClassColor = ({ classEntry, children }: { classEntry: ClassEntry, children
 
 interface TimetableViewProps {
   classes: ClassEntry[];
-  setClasses: React.Dispatch<React.SetStateAction<ClassEntry[]>>;
+  tasks: Task[];
 }
 
-export function TimetableView({ classes, setClasses }: TimetableViewProps) {
+export function TimetableView({ classes, tasks }: TimetableViewProps) {
+  const [week, setWeek] = useState<Date[]>([]);
+
+  useEffect(() => {
+    const today = new Date();
+    // Setting Sunday as the start of the week
+    const start = startOfWeek(today, { weekStartsOn: 0 }); 
+    const currentWeek = Array.from({ length: 7 }).map((_, i) => addDays(start, i));
+    setWeek(currentWeek);
+  }, []);
+  
+  const getTasksForDay = (day: Date) => {
+    const dateStr = format(day, 'yyyy-MM-dd');
+    return tasks.filter(task => task.dueDate === dateStr);
+  };
 
   return (
     <Card>
       <CardContent className="p-0">
-        <div className="relative grid grid-cols-[auto_1fr_1fr_1fr_1fr_1fr_1fr_1fr] overflow-auto">
-          {/* Time column */}
-          <div className="col-start-1 row-start-1 sticky left-0 bg-background z-10">
-            <div className="h-12 border-b border-r"></div>
-            {hours.map(hour => (
-              <div key={hour} className="h-24 flex items-start justify-center pt-1 pr-2 text-xs text-muted-foreground w-16 border-r">
-                {hour.split(':')[0]}:00
+        <TooltipProvider>
+          <div className="grid grid-cols-7 divide-x divide-border border-b border-border">
+            {week.map(day => (
+              <div key={day.toISOString()} className="text-center p-3 font-headline font-semibold">
+                <div>{format(day, 'EEE')}</div>
+                <div className="text-sm text-muted-foreground">{format(day, 'd')}</div>
               </div>
             ))}
           </div>
 
-          {/* Day headers */}
-          {days.map((day, index) => (
-            <div key={day} className={`col-start-${index + 2} row-start-1 text-center font-headline font-semibold p-3 border-b`}>
-              {day}
-            </div>
-          ))}
-          
-          {/* Grid lines */}
-          {hours.map((_, hourIndex) => (
-            days.map((_, dayIndex) => (
-              <div key={`${dayIndex}-${hourIndex}`} className={`col-start-${dayIndex + 2} row-start-${hourIndex + 2} border-b border-r`}></div>
-            ))
-          ))}
+          <div className="relative grid grid-cols-7 h-[70vh] divide-x divide-border">
+            {/* Grid lines */}
+            {Array.from({ length: 14 }).map((_, i) => (
+              <div key={i} className="col-span-7 h-px bg-border absolute w-full" style={{top: `calc(${(i+1) * 100/15}%)`}} />
+            ))}
 
-          {/* Class entries */}
-          {classes.map(classEntry => {
-            const top = timeToPosition(classEntry.startTime) * 6; // 1 hour = 6rem = 96px
-            const duration = timeToPosition(classEntry.endTime) - timeToPosition(classEntry.startTime);
-            const height = duration * 6; // 1 hour = 6rem
+            {/* Time column (for context, not displayed) */}
+            {/* Class entries */}
+            {classes.map(classEntry => {
+              const top = timeToPosition(classEntry.startTime) * 100;
+              const duration = timeToPosition(classEntry.endTime) - timeToPosition(classEntry.startTime);
+              const height = duration * 100;
 
-            return (
-              <ClassColor key={classEntry.id} classEntry={classEntry}>
-                {(colorClass) => (
-                  <div
-                    className={`col-start-${classEntry.dayOfWeek + 2} row-start-2 row-span-15 absolute m-1 rounded-lg border p-2 overflow-hidden shadow-sm ${colorClass}`}
-                    style={{ top: `${top}rem`, height: `${height}rem`, width: 'calc(100% - 0.5rem)' }}
-                  >
-                    <div className="flex justify-between items-start h-full">
-                      <div className="flex flex-col text-xs w-full pr-4">
-                        <p className="font-bold truncate">{classEntry.subject}</p>
-                        <p className="truncate">{classEntry.professor}</p>
-                        <p className="truncate">@{classEntry.room}</p>
-                        <p className="text-xs mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
-                      </div>
+              return (
+                <ClassColor key={classEntry.id} classEntry={classEntry}>
+                  {(colorClass) => (
+                    <div
+                      className={`col-start-${classEntry.dayOfWeek + 1} absolute mx-1 rounded-lg border p-2 overflow-hidden shadow-sm ${colorClass}`}
+                      style={{ top: `${top}%`, height: `${height}%`, width: 'calc(100% - 0.5rem)' }}
+                    >
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <div className="flex flex-col text-xs w-full h-full">
+                            <p className="font-bold truncate">{classEntry.subject}</p>
+                            <p className="truncate text-xs">{classEntry.professor}</p>
+                            <p className="truncate text-xs">@{classEntry.room}</p>
+                            <p className="text-xs mt-auto">{classEntry.startTime} - {classEntry.endTime}</p>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{classEntry.subject}</p>
+                          <p>{classEntry.professor} @ {classEntry.room}</p>
+                          <p>{classEntry.startTime} - {classEntry.endTime}</p>
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
-                  </div>
-                )}
-              </ClassColor>
-            );
-          })}
-        </div>
+                  )}
+                </ClassColor>
+              );
+            })}
+
+            {/* Task Entries */}
+            {week.map(day => {
+              const dayIndex = getDay(day); // 0 for Sunday, ..., 6 for Saturday
+              const dayTasks = getTasksForDay(day);
+
+              return (
+                <div key={day.toISOString()} className={`col-start-${dayIndex + 1} row-start-1 p-1 pt-14 space-y-1 overflow-y-auto`}>
+                  {dayTasks.map(task => (
+                     <Tooltip key={task.id}>
+                        <TooltipTrigger asChild>
+                          <div className={`flex items-start gap-2 p-2 text-xs rounded-md ${task.isCompleted ? 'bg-green-900/50 border border-green-700' : 'bg-secondary/60'}`}>
+                            {task.isCompleted ? <CheckCircle className="h-4 w-4 text-green-400 mt-0.5 shrink-0" /> : <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />}
+                            <p className={`truncate ${task.isCompleted ? 'line-through text-muted-foreground' : ''}`}>{task.title}</p>
+                          </div>
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          <p>{task.title}</p>
+                          <p>Due: {format(parseISO(task.dueDate), 'PPP')}</p>
+                          <p>Status: {task.isCompleted ? "Completed" : "Pending"}</p>
+                        </TooltipContent>
+                    </Tooltip>
+                  ))}
+                </div>
+              )
+            })}
+             {/* Time Gutter */}
+             <div className="col-start-1 col-end-8 row-start-1 row-end-2 absolute top-0 left-0 w-full h-full pointer-events-none">
+              <div className="absolute -left-12 top-0 bottom-0 w-12 text-right">
+                {hours.map(hour => (
+                    <div key={hour} className="absolute text-xs text-muted-foreground" style={{top: `calc(${timeToPosition(hour) * 100}% - 0.5rem)`}}>
+                        {hour.split(':')[0]}:00
+                    </div>
+                ))}
+              </div>
+            </div>
+
+          </div>
+        </TooltipProvider>
       </CardContent>
     </Card>
   );
