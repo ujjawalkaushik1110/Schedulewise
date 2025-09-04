@@ -5,8 +5,9 @@ import type { Task, ClassEntry } from "@/lib/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from './ui/button';
-import { Trash2 } from 'lucide-react';
-import { format, isPast, isToday, isTomorrow, parseISO } from 'date-fns';
+import { Trash2, Bell } from 'lucide-react';
+import { format, isPast, isToday, isTomorrow, parseISO, subHours } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
 
 interface TaskViewProps {
     tasks: Task[];
@@ -26,12 +27,47 @@ const groupTasksByDate = (tasks: Task[]) => {
 };
 
 export function TaskView({ tasks, setTasks, classes }: TaskViewProps) {
+    const { toast } = useToast();
+
     const handleToggleComplete = (taskId: string) => {
         setTasks(prev => prev.map(t => t.id === taskId ? { ...t, isCompleted: !t.isCompleted } : t));
     };
     
     const handleDeleteTask = (taskId: string) => {
         setTasks(prev => prev.filter(t => t.id !== taskId));
+    };
+
+    const handleSetReminder = (task: Task) => {
+        if (!('Notification' in window)) {
+            toast({ variant: "destructive", title: "This browser does not support desktop notification."});
+            return;
+        }
+
+        Notification.requestPermission().then(permission => {
+            if (permission === 'granted') {
+                const dueDate = parseISO(`${task.dueDate}T23:59:59`);
+                const reminderTime = subHours(dueDate, 1);
+                const now = new Date();
+
+                if (reminderTime < now) {
+                    toast({ variant: "destructive", title: "Cannot set reminder in the past."});
+                    return;
+                }
+
+                const timeUntilReminder = reminderTime.getTime() - now.getTime();
+
+                setTimeout(() => {
+                    new Notification('Task Reminder', {
+                        body: `Your task "${task.title}" is due in 1 hour!`,
+                        icon: '/favicon.ico'
+                    });
+                }, timeUntilReminder);
+
+                toast({ title: "Reminder set!", description: `You will be reminded 1 hour before "${task.title}" is due.`});
+            } else {
+                toast({ variant: "destructive", title: "Notification permission denied."});
+            }
+        });
     };
 
     const getClassName = (classId?: string) => {
@@ -86,9 +122,14 @@ export function TaskView({ tasks, setTasks, classes }: TaskViewProps) {
                                             {task.classId && getClassName(task.classId) && <p className="text-xs text-muted-foreground">{getClassName(task.classId)}</p>}
                                         </div>
                                     </div>
-                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteTask(task.id)}>
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
+                                    <div className="flex items-center gap-1">
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" onClick={() => handleSetReminder(task)} disabled={task.isCompleted}>
+                                            <Bell className="h-4 w-4" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => handleDeleteTask(task.id)}>
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
+                                    </div>
                                 </li>
                             ))}
                         </ul>
